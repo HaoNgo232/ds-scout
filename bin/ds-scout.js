@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+import { main } from "../src/cli.js";
+
+main(process.argv.slice(2)).catch((error) => {
+  process.stderr.write(
+    `${JSON.stringify({
+      error: {
+        code: "internal_error",
+        message: error?.message ?? String(error),
+      },
+    })}\n`,
+  );
+  process.exitCode = 1;
+});
