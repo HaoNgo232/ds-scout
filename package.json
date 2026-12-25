@@ -1,0 +1,23 @@
+{
+  "name": "ds-scout",
+  "version": "0.1.0",
+  "description": "Agent-first CLI for researching real website design systems from a local, synced catalog.",
+  "type": "module",
+  "bin": {
+    "ds-scout": "bin/ds-scout.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

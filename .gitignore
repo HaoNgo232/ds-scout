@@ -1,0 +1,25 @@
+node_modules/
+coverage/
+*.log
+*.tmp
+*.part
+.DS_Store
+Thumbs.db
+
+# Local synced catalog and temp homes (never commit synced data)
+.ds-scout/
+ds-scout-data/
+tmp/
+temp/
+
+# Local downloaded media / reference captures
+downloads/
+media/
+media-downloads/
+*.mp4
+*.webm
+*.mov
+*.avi
+*.mkv
+*.mp3
+*.wav

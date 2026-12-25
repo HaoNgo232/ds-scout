@@ -1,0 +1,71 @@
+# ds-scout
+
+A zero-dependency Node.js 22+ CLI for researching real website design systems from a local, synced catalog of [Refero Styles](https://styles.refero.design). Agents use it to search, inspect, compare, download reference media, and export a style's `DESIGN.md` before building UI.
+
+Requires Node.js 22 or newer. No runtime dependencies and no build step.
+
+## Setup
+
+```sh
+npm link                          # exposes `ds-scout` on PATH
+ds-scout status                   # empty catalog is fine; shows data home
+ds-scout sync                     # initial live sync (network; ~1,341 style pages)
+```
+
+Data lives in `~/.ds-scout` by default. Set `DS_SCOUT_HOME` to use another directory. Never commit the catalog or downloaded media.
+
+Install the agent skill by linking or copying `skills/ds-scout` into your agent's skills directory (for example `~/.agents/skills`):
+
+```sh
+# macOS / Linux
+ln -s "$(pwd)/skills/ds-scout" ~/.agents/skills/ds-scout
+# or copy
+cp -r skills/ds-scout ~/.agents/skills/
+
+# Windows PowerShell (symlink; use Copy-Item -Recurse for a copy)
+New-Item -ItemType SymbolicLink -Path "$HOME\.agents\skills\ds-scout" -Target "$PWD\skills\ds-scout"
+```
+
+## Commands
+
+IDs accept a full UUID, any unique prefix of at least 4 characters, or a `https://styles.refero.design/style/<uuid>` URL.
+
+```sh
+ds-scout status
+ds-scout sync [--source refero-styles] [--refresh] [--limit N] [--concurrency N]
+ds-scout search [query] [--theme light|dark] [--industry <value>] [--video] [--limit N]
+ds-scout show <id> [--sections <csv>]
+ds-scout compare <id> <id> [<id>...]
+ds-scout design-md <id> [--out <file>]
+ds-scout media <id> [--download <dir>]
+ds-scout help <command>
+```
+
+Data commands print one JSON document to stdout. Errors print JSON to stderr (`error.code`, `error.message`, optional `error.hint`) with exit code 1 for data/runtime errors and 2 for usage errors. `design-md` without `--out` writes markdown to stdout. `sync` progress goes to stderr only.
+
+## Examples
+
+```sh
+ds-scout search "dark fintech dashboard" --limit 5
+ds-scout search --theme dark --video
+ds-scout show 5fd3b3b4 --sections colors,typography
+ds-scout compare 5fd3b3b4 d9a19632
+ds-scout design-md 5fd3b3b4 --out ./refs/figma-design.md
+ds-scout media <motion-id>
+ds-scout media <motion-id> --download ./refs/motion
+```
+
+Notes on sync:
+
+- Unchanged styles are skipped using sitemap `lastmod`; pass `--refresh` to refetch everything.
+- `--limit N` processes the first N sitemap entries, useful for a quick check.
+- Failed pages are reported without discarding prior good data. Progress and failure details are in the final JSON report.
+- Robots.txt is honoured for style pages; only `https://styles.refero.design/style/<uuid>` pages are fetched (no API paths).
+
+## Development
+
+```sh
+npm test        # offline tests with fixtures; no network needed
+```
+
+The default test run uses the real Refero Figma style page fixture and a synthetic multi-style catalog. Live sync verification is separate.
