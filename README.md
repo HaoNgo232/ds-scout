@@ -2,7 +2,7 @@
 
 A zero-dependency Node.js 22+ CLI for researching real website design systems from a local, synced catalog of [Refero Styles](https://styles.refero.design). Agents use it to search, inspect, compare, download reference media, and export a style's `DESIGN.md` before building UI.
 
-Requires Node.js 22 or newer. No install step, no runtime dependencies, no build.
+Requires Node.js 22 or newer. No runtime dependencies and no build step.
 
 ## Setup
 

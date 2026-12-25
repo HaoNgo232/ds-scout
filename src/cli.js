@@ -115,7 +115,7 @@ Works with an empty catalog and includes a sync hint when empty.`,
 };
 
 function writeJson(value) {
-  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(value)}\n`);
 }
 
 function parseCommandArgs(command, args, options) {
