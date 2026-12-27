@@ -1,0 +1,35 @@
+[
+  {
+    "id": "heritage",
+    "name": "Heritage",
+    "author": "Rofi",
+    "tags": [
+      "Editorial",
+      "Serif",
+      "Warm"
+    ],
+    "tagline": "Architectural minimalism meets journalistic gravitas."
+  },
+  {
+    "id": "brutalist-office",
+    "name": "Brutalist Office",
+    "author": "Rofi",
+    "tags": [
+      "Brutalist",
+      "Mono",
+      "High-contrast"
+    ],
+    "tagline": "Concrete, grids, and a single warning-yellow."
+  },
+  {
+    "id": "terracotta",
+    "name": "Terracotta",
+    "author": "Rofi",
+    "tags": [
+      "Warm",
+      "Editorial",
+      "Serif"
+    ],
+    "tagline": "Sun-baked clay, ink, and weathered paper."
+  }
+]
