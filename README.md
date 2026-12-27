@@ -1,6 +1,6 @@
 # ds-scout
 
-A zero-dependency Node.js 22+ CLI for researching real website design systems from a local, synced catalog of [Refero Styles](https://styles.refero.design). Agents use it to search, inspect, compare, download reference media, and export a style's `DESIGN.md` before building UI.
+A zero-dependency Node.js 22+ CLI for researching real website design systems and motion sites from a local, synced catalog of [Refero Styles](https://styles.refero.design), [designdotmd.directory](https://designdotmd.directory), [getdesign.md](https://getdesign.md), and [motionsites.ai](https://motionsites.ai). Agents use it to search, inspect, compare, download reference media, and export a style's `DESIGN.md` before building UI.
 
 Requires Node.js 22 or newer. No runtime dependencies and no build step.
 
@@ -12,7 +12,8 @@ The package is `private` and is not published to npm. Install it locally with `n
 npm link                          # exposes `ds-scout` on PATH
 ds-scout --version                # prints the CLI version
 ds-scout status                   # empty catalog is fine; shows data home
-ds-scout sync                     # initial live sync (network; ~1,341 style pages)
+ds-scout sync                     # initial live sync of all sources (network)
+ds-scout sync --source getdesign  # sync one source: refero-styles, designdotmd, getdesign, motionsites
 ```
 
 Data lives in `~/.ds-scout` by default. Set `DS_SCOUT_HOME` to use another directory. Never commit the catalog or downloaded media.
@@ -37,12 +38,15 @@ New-Item -ItemType SymbolicLink -Path "$HOME\.agents\skills\ds-scout" -Target "$
 
 ## Commands
 
-IDs accept a full UUID, any unique prefix of at least 4 characters, or a `https://styles.refero.design/style/<uuid>` URL.
+IDs accept a full ID, a unique prefix of at least 4 characters, or a source URL:
+`https://styles.refero.design/style/<uuid>`, `https://designdotmd.directory/d/<slug>`,
+`https://getdesign.md/design-md/<slug>`, or `https://motionsites.ai/design/<slug>`.
+Source IDs are `ddm-<slug>` (designdotmd), `gdm-<slug>` (getdesign), `ms-<slug>` (motionsites), and UUIDs for Refero Styles.
 
 ```sh
 ds-scout status
-ds-scout sync [--source refero-styles] [--refresh] [--limit N] [--concurrency N]
-ds-scout search [query] [--theme light|dark] [--industry <value>] [--video] [--limit N]
+ds-scout sync [--source <id>] [--refresh] [--limit N] [--concurrency N]
+ds-scout search [query] [--source <id>] [--theme light|dark] [--industry <value>] [--video] [--limit N]
 ds-scout show <id> [--sections <csv>]
 ds-scout compare <id> <id> [<id>...]
 ds-scout design-md <id> [--out <file>]
@@ -67,10 +71,13 @@ ds-scout media <motion-id> --download ./refs/motion
 
 Notes on sync:
 
+- Without `--source`, `sync` runs every source in order. A source that fails keeps its prior data and is reported in `{sources:[...]}`.
 - Unchanged styles are skipped using sitemap `lastmod`; pass `--refresh` to refetch everything.
-- `--limit N` processes the first N sitemap entries, useful for a quick check.
+- `--limit N` processes the first N discovered entries per source, useful for a quick check.
 - Failed pages are reported without discarding prior good data. Progress and failure details are in the final JSON report.
-- Robots.txt is honoured for style pages; only `https://styles.refero.design/style/<uuid>` pages are fetched (no API paths).
+- robots.txt is honoured. Request pacing is per source (Refero, designdotmd 100 ms, getdesign 150 ms, motionsites 120 ms) with a descriptive User-Agent.
+- `search` covers all sources by default; `--theme` and `--industry` exclude entries that lack the field (for example motionsites entries have no theme), and `--video` requires a preview video URL.
+- Entry types: `style` (refero-styles), `design-md` (designdotmd, getdesign), `motion` (motionsites). Only Refero Styles and designdotmd publish `DESIGN.md`: `design-md` on a getdesign entry returns `no_design_md` (raw markdown is paywalled and not bypassed); motionsites prompts and code are not public, so those records hold metadata and preview media only.
 
 ## Development
 
