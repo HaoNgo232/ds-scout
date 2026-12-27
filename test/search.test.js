@@ -184,8 +184,25 @@ test("search filters by theme, industry, and video", async () => {
 test("search returns zero matches cleanly", async () => {
   const entries = await fixtureEntries();
   const result = searchCatalog(entries, { query: "quantum zebra" });
-  assert.deepEqual(result, { query: "quantum zebra", total: 0, returned: 0, results: [] });
+  assert.deepEqual(result, {
+    query: "quantum zebra",
+    total: 0,
+    returned: 0,
+    results: [],
+    hint: "No styles matched the query. Try broader or different terms.",
+  });
   assert.equal(searchCatalog(entries, { query: "dark", theme: "neon" }).total, 0);
+
+  const bogusIndustry = searchCatalog(entries, { industry: "bogus" });
+  assert.equal(bogusIndustry.total, 0);
+  assert.match(bogusIndustry.hint, /Valid industries: agency, ai, crypto/);
+  assert.equal("hint" in searchCatalog(entries, { industry: "productivity" }), false);
+
+  const relaxed = searchCatalog(entries, { theme: "light", industry: "fintech" });
+  assert.match(relaxed.hint, /relaxing the filters/);
+
+  const emptyCatalog = searchCatalog([], { query: "fintech" });
+  assert.match(emptyCatalog.hint, /ds-scout sync/);
 });
 
 test("browse mode sorts by name, counts before limiting, and respects filters", async () => {

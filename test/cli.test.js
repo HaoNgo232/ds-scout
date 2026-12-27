@@ -93,6 +93,9 @@ test("help and version output go to stdout with exit 0", () => {
   const syncHelp = runCli(["sync", "--help"]);
   assert.match(syncHelp.stdout, /--concurrency/);
   assert.match(syncHelp.stdout, /--refresh/);
+  assert.match(syncHelp.stdout, /failures:\[\{id, url, code, message\}\]/);
+  const searchHelp = runCli(["search", "--help"]);
+  assert.match(searchHelp.stdout, /Valid: agency, ai, crypto, design, devtools, ecommerce, fintech, media, other, productivity, saas/);
 
   const version = runCli(["--version"]);
   assert.equal(version.status, 0);
@@ -142,6 +145,13 @@ test("search CLI returns JSON envelopes and applies filters and limits", async (
   assert.equal(none.json.total, 0);
   assert.equal(none.json.returned, 0);
   assert.deepEqual(none.json.results, []);
+  assert.match(none.json.hint, /broader or different terms/);
+
+  const bogusIndustry = runCli(["search", "--industry", "bogus"], { home });
+  assert.equal(bogusIndustry.status, 0);
+  assert.equal(bogusIndustry.stderr, "");
+  assert.equal(bogusIndustry.json.total, 0);
+  assert.match(bogusIndustry.json.hint, /Valid industries: agency, ai, crypto/);
 });
 
 test("search works on an empty catalog", async (t) => {
@@ -149,7 +159,13 @@ test("search works on an empty catalog", async (t) => {
   const result = runCli(["search", "fintech"], { home });
   assert.equal(result.status, 0);
   assert.equal(result.stderr, "");
-  assert.deepEqual(result.json, { query: "fintech", total: 0, returned: 0, results: [] });
+  assert.deepEqual(result.json, {
+    query: "fintech",
+    total: 0,
+    returned: 0,
+    results: [],
+    hint: "Catalog is empty. Run `ds-scout sync` to populate it.",
+  });
 });
 
 test("show returns full records, selected sections, and resolves prefixes and URLs", async (t) => {

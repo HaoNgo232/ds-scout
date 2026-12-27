@@ -6,15 +6,18 @@ Requires Node.js 22 or newer. No runtime dependencies and no build step.
 
 ## Setup
 
+The package is `private` and is not published to npm. Install it locally with `npm link` to expose `ds-scout` on PATH, or run `node bin/ds-scout.js <command>` from this repo without linking.
+
 ```sh
 npm link                          # exposes `ds-scout` on PATH
+ds-scout --version                # prints the CLI version
 ds-scout status                   # empty catalog is fine; shows data home
 ds-scout sync                     # initial live sync (network; ~1,341 style pages)
 ```
 
 Data lives in `~/.ds-scout` by default. Set `DS_SCOUT_HOME` to use another directory. Never commit the catalog or downloaded media.
 
-Install the agent skill by linking or copying `skills/ds-scout` into your agent's skills directory (for example `~/.agents/skills`):
+Install the agent skill by linking, junctioning, or copying `skills/ds-scout` into your agent's skills directory (for example `~/.agents/skills`):
 
 ```sh
 # macOS / Linux
@@ -22,7 +25,13 @@ ln -s "$(pwd)/skills/ds-scout" ~/.agents/skills/ds-scout
 # or copy
 cp -r skills/ds-scout ~/.agents/skills/
 
-# Windows PowerShell (symlink; use Copy-Item -Recurse for a copy)
+# Windows PowerShell — junction (no admin needed; stays in sync with the repo)
+New-Item -ItemType Junction -Path "$HOME\.agents\skills\ds-scout" -Target "$PWD\skills\ds-scout"
+
+# Windows PowerShell — copy (no admin needed, but the copy drifts from the repo when the skill changes)
+Copy-Item -Recurse skills\ds-scout "$HOME\.agents\skills\ds-scout"
+
+# Windows PowerShell — symlink (requires Developer Mode or admin)
 New-Item -ItemType SymbolicLink -Path "$HOME\.agents\skills\ds-scout" -Target "$PWD\skills\ds-scout"
 ```
 
@@ -39,6 +48,7 @@ ds-scout compare <id> <id> [<id>...]
 ds-scout design-md <id> [--out <file>]
 ds-scout media <id> [--download <dir>]
 ds-scout help <command>
+ds-scout --version
 ```
 
 Data commands print one JSON document to stdout. Errors print JSON to stderr (`error.code`, `error.message`, optional `error.hint`) with exit code 1 for data/runtime errors and 2 for usage errors. `design-md` without `--out` writes markdown to stdout. `sync` progress goes to stderr only.
@@ -48,7 +58,7 @@ Data commands print one JSON document to stdout. Errors print JSON to stderr (`e
 ```sh
 ds-scout search "dark fintech dashboard" --limit 5
 ds-scout search --theme dark --video
-ds-scout show 5fd3b3b4 --sections colors,typography
+ds-scout show 5fd3b3b4 --sections "colors,typography"
 ds-scout compare 5fd3b3b4 d9a19632
 ds-scout design-md 5fd3b3b4 --out ./refs/figma-design.md
 ds-scout media <motion-id>

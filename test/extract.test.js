@@ -214,7 +214,13 @@ test("normalises source-shaped payloads and filters unusable values", () => {
           { role: "broken", size: "big" },
         ],
         spacing: {
-          radius: { cards: "16px" },
+          radius: {
+            cards: "16px",
+            pills: "16777200px",
+            tags: "9999px",
+            huge: "10001px",
+            wide: "10000px",
+          },
           elementGap: "12px",
           sectionGap: null,
           cardPadding: "24px",
@@ -273,6 +279,7 @@ test("normalises source-shaped payloads and filters unusable values", () => {
   assert.deepEqual(record.typeScaleMeta, { base: 16, ratio: 1.25, name: "Major Third" });
   assert.equal(record.spacing.pageMaxWidth, "1200px");
   assert.equal(record.spacing.sectionGap, null);
+  assert.deepEqual(record.spacing.radius, { cards: "16px", tags: "9999px", wide: "10000px" });
   assert.equal(record.elevation.length, 2);
   assert.equal(record.gradients.length, 1);
   assert.deepEqual(record.gradients[0].colors, ["red", "blue"]);

@@ -180,13 +180,52 @@ function resultFor(entry) {
   };
 }
 
+export const VALID_INDUSTRIES = [
+  "agency",
+  "ai",
+  "crypto",
+  "design",
+  "devtools",
+  "ecommerce",
+  "fintech",
+  "media",
+  "other",
+  "productivity",
+  "saas",
+];
+
+function zeroResultHint(allEntries, { theme, industry, video }) {
+  if (allEntries.length === 0) {
+    return "Catalog is empty. Run `ds-scout sync` to populate it.";
+  }
+  const wanted = typeof industry === "string" ? industry.trim() : "";
+  if (wanted) {
+    const normalized = wanted.toLowerCase();
+    const known = allEntries.some(
+      (entry) => String(entry.overview?.industry ?? "").trim().toLowerCase() === normalized,
+    );
+    if (!known) {
+      return `No styles have industry "${wanted}". Valid industries: ${VALID_INDUSTRIES.join(", ")}.`;
+    }
+  }
+  const filters = [];
+  if (theme) filters.push(`--theme ${theme}`);
+  if (wanted) filters.push(`--industry ${wanted}`);
+  if (video) filters.push("--video");
+  if (filters.length > 0) {
+    return `No styles matched with ${filters.join(", ")}. Try relaxing the filters.`;
+  }
+  return "No styles matched the query. Try broader or different terms.";
+}
+
 export function searchCatalog(entries, { query = "", theme, industry, video = false, limit = 6 } = {}) {
   const trimmedQuery = String(query ?? "").trim();
   const queryTokens = [...new Set(tokenize(trimmedQuery))];
   const normQuery = queryTokens.join(" ");
   const normalizedIndustry = typeof industry === "string" ? industry.trim().toLowerCase() : "";
+  const allEntries = Array.isArray(entries) ? entries : [];
 
-  const filtered = (Array.isArray(entries) ? entries : []).filter((entry) => {
+  const filtered = allEntries.filter((entry) => {
     const overview = entry.overview ?? {};
     if (theme && overview.theme !== theme) return false;
     if (normalizedIndustry && String(overview.industry ?? "").trim().toLowerCase() !== normalizedIndustry) {
@@ -201,7 +240,11 @@ export function searchCatalog(entries, { query = "", theme, industry, video = fa
       (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id),
     );
     const results = sorted.slice(0, limit).map((entry) => resultFor(entry));
-    return { query: trimmedQuery, total: sorted.length, returned: results.length, results };
+    const response = { query: trimmedQuery, total: sorted.length, returned: results.length, results };
+    if (sorted.length === 0) {
+      response.hint = zeroResultHint(allEntries, { theme, industry, video });
+    }
+    return response;
   }
 
   const scored = [];
@@ -217,5 +260,9 @@ export function searchCatalog(entries, { query = "", theme, industry, video = fa
       a.entry.id.localeCompare(b.entry.id),
   );
   const results = scored.slice(0, limit).map(({ entry }) => resultFor(entry));
-  return { query: trimmedQuery, total: scored.length, returned: results.length, results };
+  const response = { query: trimmedQuery, total: scored.length, returned: results.length, results };
+  if (scored.length === 0) {
+    response.hint = zeroResultHint(allEntries, { theme, industry, video });
+  }
+  return response;
 }

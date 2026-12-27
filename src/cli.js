@@ -15,6 +15,7 @@ import {
   statusCommand,
 } from "./commands.js";
 import { syncSource, DEFAULT_CONCURRENCY, MAX_CONCURRENCY } from "./sync.js";
+import { VALID_INDUSTRIES } from "./search.js";
 
 const TOP_HELP = `ds-scout — research real website design systems from a local catalog
 
@@ -53,13 +54,13 @@ browse all styles (after filters).
 
 Options:
   --theme light|dark    Only styles with this theme.
-  --industry <value>    Only styles in this industry (for example design, fintech).
+  --industry <value>    Only styles in this industry. Valid: ${VALID_INDUSTRIES.join(", ")}.
   --video               Only styles with a motion preview.
   --limit N             Return at most N results (1-25, default 6).
   --help, -h            Show this help.
 
 Output: {query, total, returned, results:[{id, name, website, theme, industry,
-summary, colors, fonts, video}]}.`,
+summary, colors, fonts, video}], hint?}. hint is present only when total is 0.`,
   show: `ds-scout show <id> [options]
 
 Return the full normalised record for one style (DESIGN.md is never embedded).
@@ -67,7 +68,13 @@ With --sections, return only the requested groups plus identity fields.
 
 Options:
   --sections <csv>      Comma-separated groups: ${SECTION_NAMES.join(", ")}.
-  --help, -h            Show this help.`,
+  --help, -h            Show this help.
+
+Output: {schemaVersion, id, shortId, name, website, source, overview, colors,
+surfaces, typography, typeScale, typeScaleMeta?, spacing, layout, elevation,
+elevationPhilosophy, gradients, components, dos, donts, imagery, similar, media}.
+With --sections: {id, shortId, name, website} plus the fields of each requested
+group; fields not present on the record are omitted.`,
   compare: `ds-scout compare <id> <id> [<id>...]
 
 Compare 2-4 styles side by side with compact rows.
@@ -93,7 +100,13 @@ names (for example <shortId>-screenshot.jpg) and report per-asset results.
 
 Options:
   --download <dir>      Download media files into this directory.
-  --help, -h            Show this help.`,
+  --help, -h            Show this help.
+
+Output without --download: {id, shortId, name, sourcePage, media:{screenshot,
+thumbnail, previewVideo, previewVideoPoster, detailPreviewVideo,
+detailPreviewVideoPoster, icon}}.
+Output with --download: {id, shortId, name, dir, downloaded, failed, assets:[{kind,
+url, path?, bytes, ok, error?}]}. Failed assets have ok:false and error:{code, message}.`,
   sync: `ds-scout sync [options]
 
 Refresh the local catalog from Refero Styles. Network access is required.
@@ -107,11 +120,17 @@ Options:
   --concurrency N          Parallel requests, 1-${MAX_CONCURRENCY} (default ${DEFAULT_CONCURRENCY}).
   --help, -h               Show this help.
 
-Progress goes to stderr; the final report is JSON on stdout.`,
+Progress goes to stderr; the final report is JSON on stdout:
+{source, discovered, considered, fetched, skipped, failed, catalogSize,
+durationMs, syncedAt, failures:[{id, url, code, message}]}.`,
   status: `ds-scout status
 
 Show CLI version, data home, and per-source sync metadata and counts.
-Works with an empty catalog and includes a sync hint when empty.`,
+Works with an empty catalog and includes a sync hint when empty.
+
+Output: {version, dataHome, catalogCount, catalogEmpty, sources:[{source,
+sourceUrl, schemaVersion, syncedAt, discovered, catalogCount, recordCount,
+markdownCount, lastSync, failures}], hint?}. hint is present when catalogEmpty is true.`,
 };
 
 function writeJson(value) {

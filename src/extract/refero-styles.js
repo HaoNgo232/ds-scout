@@ -223,12 +223,24 @@ function normalizeTypeScale(input) {
   return output;
 }
 
+// Anything above 10,000px is extraction noise (for example 16777200px), not a radius.
+const MAX_RADIUS_PX = 10000;
+
+function isUsableRadius(value) {
+  if (typeof value !== "string") return true;
+  const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/i);
+  if (!match) return true;
+  return Number(match[1]) <= MAX_RADIUS_PX;
+}
+
 function normalizeSpacing(input) {
   const spacing = input && typeof input === "object" ? input : {};
-  const radius =
-    spacing.radius && typeof spacing.radius === "object" && !Array.isArray(spacing.radius)
-      ? { ...spacing.radius }
-      : {};
+  const radius = {};
+  if (spacing.radius && typeof spacing.radius === "object" && !Array.isArray(spacing.radius)) {
+    for (const [key, value] of Object.entries(spacing.radius)) {
+      if (isUsableRadius(value)) radius[key] = value;
+    }
+  }
   return {
     radius,
     elementGap: scalar(spacing.elementGap),
