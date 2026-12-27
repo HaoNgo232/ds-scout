@@ -8,6 +8,11 @@ export const DESIGNDOTMD_SOURCE_URL = "https://designdotmd.directory";
 export const DESIGNDOTMD_API_URL = "https://designdotmd.directory/api/designs";
 export const DESIGNDOTMD_DESIGN_URL_PREFIX = "https://designdotmd.directory/d/";
 
+export const GETDESIGN_SOURCE_ID = "getdesign";
+export const GETDESIGN_SOURCE_URL = "https://getdesign.md";
+export const GETDESIGN_INDEX_URL = "https://getdesign.md/design-md";
+export const GETDESIGN_STYLE_URL_PREFIX = "https://getdesign.md/design-md/";
+
 export const SOURCES = [
   {
     id: SOURCE_ID,
@@ -21,6 +26,13 @@ export const SOURCES = [
     kind: "design-md",
     sourceUrl: DESIGNDOTMD_API_URL,
     siteUrl: DESIGNDOTMD_SOURCE_URL,
+  },
+  {
+    id: GETDESIGN_SOURCE_ID,
+    name: "getdesign.md",
+    kind: "design-md",
+    sourceUrl: GETDESIGN_INDEX_URL,
+    siteUrl: GETDESIGN_SOURCE_URL,
   },
 ];
 
