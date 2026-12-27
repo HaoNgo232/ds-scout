@@ -1,4 +1,6 @@
 import { decodeHtmlEntities } from "../util.js";
+import { fetchWithRetry } from "../http.js";
+import { ExtractionError } from "./errors.js";
 import {
   SITEMAP_URL,
   SOURCE_ID,
@@ -6,21 +8,27 @@ import {
   STYLE_URL_PREFIX,
 } from "../sources.js";
 
-export { SITEMAP_URL, SOURCE_ID, SOURCE_URL, STYLE_URL_PREFIX };
+export { ExtractionError, SITEMAP_URL, SOURCE_ID, SOURCE_URL, STYLE_URL_PREFIX };
 export const STYLE_PATH_PREFIX = "/style/";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export class ExtractionError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "ExtractionError";
-    this.code = "extraction_failed";
-  }
-}
-
 export function stylePageUrl(id) {
   return `${STYLE_URL_PREFIX}${id}`;
+}
+
+export function parseStyleUrl(input) {
+  let url;
+  try {
+    url = new URL(input);
+  } catch {
+    return null;
+  }
+  if (!["https:", "http:"].includes(url.protocol)) return null;
+  if (url.hostname.toLowerCase() !== "styles.refero.design") return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length < 2 || parts[0] !== "style") return null;
+  return decodeURIComponent(parts[1]);
 }
 
 function parseBalancedJsonAt(text, start) {
@@ -451,6 +459,7 @@ export function normalizeStyleRecord({
     schemaVersion: 1,
     id: normalizedId,
     shortId: null,
+    type: "style",
     name,
     website,
     source: {
@@ -588,3 +597,39 @@ export function parseStyleSitemap(xml) {
   }
   return entries;
 }
+
+export const referoAdapter = {
+  id: SOURCE_ID,
+  name: "Refero Styles",
+  sourceUrl: SITEMAP_URL,
+  siteUrl: SOURCE_URL,
+  indexLabel: "style sitemap",
+  itemNoun: "styles",
+  robotsUrl: `${SOURCE_URL}/robots.txt`,
+  rateLimitMs: 0,
+  urlHint: "https://styles.refero.design/style/<uuid>",
+  pageUrl: stylePageUrl,
+  parseUrl: parseStyleUrl,
+  async discover({ fetchImpl, requestOptions }) {
+    const response = await fetchWithRetry(SITEMAP_URL, {
+      fetchImpl,
+      ...requestOptions,
+      retries: 2,
+    });
+    return parseStyleSitemap(await response.text());
+  },
+  async extract(target, { fetchImpl, requestOptions, fetchedAt }) {
+    const response = await fetchWithRetry(target.url, {
+      fetchImpl,
+      ...requestOptions,
+      retries: 2,
+    });
+    const html = await response.text();
+    return extractStylePage(html, {
+      id: target.id,
+      pageUrl: target.url,
+      lastmod: target.lastmod ?? null,
+      fetchedAt,
+    });
+  },
+};

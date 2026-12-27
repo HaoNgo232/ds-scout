@@ -104,6 +104,8 @@ test("search ranks exact name matches and exposes compact result fields", async 
   assert.deepEqual(Object.keys(result.results[0]), [
     "id",
     "name",
+    "source",
+    "type",
     "website",
     "theme",
     "industry",

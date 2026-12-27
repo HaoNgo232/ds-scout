@@ -1,18 +1,14 @@
 import { CliError } from "./errors.js";
 import { loadStyleIndex } from "./store.js";
+import { SOURCES, getSourceInfo } from "./sources.js";
+import { adapterFor } from "./adapters.js";
+export { parseStyleUrl } from "./extract/refero-styles.js";
 
-export function parseStyleUrl(input) {
-  let url;
-  try {
-    url = new URL(input);
-  } catch {
-    return null;
-  }
-  if (!["https:", "http:"].includes(url.protocol)) return null;
-  if (url.hostname.toLowerCase() !== "styles.refero.design") return null;
-  const parts = url.pathname.split("/").filter(Boolean);
-  if (parts.length < 2 || parts[0] !== "style") return null;
-  return decodeURIComponent(parts[1]);
+function urlHintsFor(infos) {
+  return infos
+    .map((info) => adapterFor(info.id)?.urlHint)
+    .filter(Boolean)
+    .join(", ");
 }
 
 export async function resolveStyle(home, source, input) {
@@ -24,13 +20,33 @@ export async function resolveStyle(home, source, input) {
     });
   }
 
+  let scope = SOURCES;
+  if (source && source !== "*") {
+    const info = getSourceInfo(source);
+    if (!info) {
+      throw new CliError("usage_error", `Unsupported source "${source}".`, {
+        exitCode: 2,
+        hint: `Supported sources: ${SOURCES.map((item) => item.id).join(", ")}.`,
+      });
+    }
+    scope = [info];
+  }
+  const urlHints = urlHintsFor(scope);
+
   let idPart = raw;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
-    const fromUrl = parseStyleUrl(raw);
+    let fromUrl = null;
+    for (const info of scope) {
+      const parsed = adapterFor(info.id)?.parseUrl?.(raw);
+      if (parsed) {
+        fromUrl = parsed;
+        break;
+      }
+    }
     if (fromUrl === null) {
-      throw new CliError("invalid_id", `Not a Refero style URL: "${raw}".`, {
+      throw new CliError("invalid_id", `Not a supported source URL: "${raw}".`, {
         exitCode: 2,
-        hint: "Use the full UUID, a unique prefix of at least 4 characters, or https://styles.refero.design/style/<uuid>.",
+        hint: `Use a full ID, a unique prefix of at least 4 characters, or a source URL: ${urlHints}.`,
       });
     }
     idPart = fromUrl;
@@ -40,11 +56,15 @@ export async function resolveStyle(home, source, input) {
   if (!normalized) {
     throw new CliError("invalid_id", "Style ID is empty.", {
       exitCode: 2,
-      hint: "Use the full UUID, a unique prefix of at least 4 characters, or a style page URL.",
+      hint: "Use a full ID, a unique prefix of at least 4 characters, or a source URL.",
     });
   }
 
-  const styles = await loadStyleIndex(home, source);
+  const styles = [];
+  for (const info of scope) {
+    const entries = await loadStyleIndex(home, info.id);
+    for (const entry of entries) styles.push({ id: entry.id, shortId: entry.shortId, source: info.id });
+  }
   if (styles.length === 0) {
     throw new CliError("style_not_found", `Style "${raw}" is not in the local catalog.`, {
       exitCode: 1,
@@ -58,7 +78,7 @@ export async function resolveStyle(home, source, input) {
   if (normalized.length < 4) {
     throw new CliError("invalid_id", `Style ID prefix "${raw}" is too short.`, {
       exitCode: 2,
-      hint: "Use the full UUID, a unique prefix of at least 4 characters, or a style page URL.",
+      hint: "Use the full ID, a unique prefix of at least 4 characters, or a source URL.",
     });
   }
 
@@ -77,12 +97,12 @@ export async function resolveStyle(home, source, input) {
       .join(", ");
     throw new CliError("ambiguous_id", `Style ID prefix "${raw}" matches ${matches.length} styles.`, {
       exitCode: 1,
-      hint: `Matches: ${examples}. Use a longer prefix or the full UUID.`,
+      hint: `Matches: ${examples}. Use a longer prefix or the full ID.`,
     });
   }
 
   throw new CliError("style_not_found", `No style matches "${raw}".`, {
     exitCode: 1,
-    hint: "Run `ds-scout search <query>` to find styles, or check the full UUID.",
+    hint: "Run `ds-scout search <query>` to find styles, or check the full ID.",
   });
 }

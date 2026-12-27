@@ -192,6 +192,7 @@ test("show returns full records, selected sections, and resolves prefixes and UR
     "shortId",
     "name",
     "website",
+    "type",
     "colors",
     "typography",
     "typeScale",
@@ -205,7 +206,7 @@ test("show returns full records, selected sections, and resolves prefixes and UR
   assert.equal("spacing" in sections.json, false);
 
   const single = runCli(["show", "5fd3b3b4", "--sections", "guidelines"], { home });
-  assert.deepEqual(Object.keys(single.json), ["id", "shortId", "name", "website", "dos", "donts"]);
+  assert.deepEqual(Object.keys(single.json), ["id", "shortId", "name", "website", "type", "dos", "donts"]);
   assert.equal(single.json.dos.length, 7);
 
   const mediaOnly = runCli(["show", "5fd3", "--sections", "media"], { home });
@@ -260,6 +261,8 @@ test("compare requires 2-4 styles and returns compact comparable rows", async (t
     "shortId",
     "name",
     "website",
+    "source",
+    "type",
     "overview",
     "colors",
     "fonts",

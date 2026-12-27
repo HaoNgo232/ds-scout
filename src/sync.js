@@ -1,16 +1,10 @@
 import { unlink } from "node:fs/promises";
 import { CliError } from "./errors.js";
-import {
-  ExtractionError,
-  SITEMAP_URL,
-  SOURCE_ID,
-  SOURCE_URL,
-  extractStylePage,
-  parseStyleSitemap,
-} from "./extract/refero-styles.js";
-import { fetchWithRetry } from "./http.js";
-import { compactId } from "./catalog.js";
-import { rebuildCatalog } from "./catalog.js";
+import { ExtractionError } from "./extract/errors.js";
+import { adapterFor } from "./adapters.js";
+import { SOURCES, SOURCE_ID } from "./sources.js";
+import { fetchWithRetry, sleep } from "./http.js";
+import { computeShortIds, rebuildCatalog } from "./catalog.js";
 import {
   SCHEMA_VERSION,
   hasRecord,
@@ -78,10 +72,10 @@ export function isPathAllowed(robotsText, userAgent, path) {
   return best.allow;
 }
 
-async function loadRobots(fetchImpl, options) {
-  const url = `${SOURCE_URL}/robots.txt`;
+async function loadRobots(fetchImpl, options, robotsUrl) {
+  if (!robotsUrl) return null;
   try {
-    const response = await fetchWithRetry(url, {
+    const response = await fetchWithRetry(robotsUrl, {
       fetchImpl,
       timeoutMs: options.timeoutMs,
       retries: 1,
@@ -95,11 +89,11 @@ async function loadRobots(fetchImpl, options) {
   }
 }
 
-function emptyManifest() {
+function emptyManifest(adapter) {
   return {
     schemaVersion: SCHEMA_VERSION,
-    source: SOURCE_ID,
-    sourceUrl: SITEMAP_URL,
+    source: adapter.id,
+    sourceUrl: adapter.sourceUrl,
     syncedAt: null,
     discovered: 0,
     counts: null,
@@ -119,14 +113,16 @@ export async function syncSource({
   timeoutMs = 20000,
   retryBaseDelayMs = 500,
   retryMaxDelayMs = 4000,
+  rateLimitMs,
   onProgress = () => {},
   userAgent = "ds-scout/0.1 (design-system research CLI)",
   now = () => new Date(),
 } = {}) {
-  if (source !== SOURCE_ID) {
+  const adapter = adapterFor(source);
+  if (!adapter) {
     throw new CliError("usage_error", `Unsupported source "${source}".`, {
       exitCode: 2,
-      hint: `v0 supports only the "${SOURCE_ID}" source.`,
+      hint: `Supported sources: ${SOURCES.map((item) => item.id).join(", ")}.`,
     });
   }
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
@@ -141,53 +137,50 @@ export async function syncSource({
       hint: "Use --limit N with N >= 1.",
     });
   }
+  if (rateLimitMs !== undefined && (!Number.isFinite(rateLimitMs) || rateLimitMs < 0)) {
+    throw new CliError("usage_error", "Rate limit must be a non-negative number of milliseconds.", {
+      exitCode: 2,
+    });
+  }
 
   const startedAt = Date.now();
-  const priorManifest = (await readManifest(home, source)) ?? emptyManifest();
+  const priorManifest = (await readManifest(home, source)) ?? emptyManifest(adapter);
   const manifest = {
-    ...emptyManifest(),
+    ...emptyManifest(adapter),
     ...priorManifest,
     styles: { ...(priorManifest.styles ?? {}) },
   };
   const options = { timeoutMs, retryBaseDelayMs, retryMaxDelayMs, sleepImpl };
+  const requestOptions = {
+    timeoutMs,
+    baseDelayMs: retryBaseDelayMs,
+    maxDelayMs: retryMaxDelayMs,
+    sleepImpl,
+  };
 
-  let sitemapResponse;
+  let discovered;
   try {
-    sitemapResponse = await fetchWithRetry(SITEMAP_URL, {
-      fetchImpl,
-      timeoutMs,
-      retries: 2,
-      baseDelayMs: retryBaseDelayMs,
-      maxDelayMs: retryMaxDelayMs,
-      sleepImpl,
-    });
+    discovered = await adapter.discover({ fetchImpl, requestOptions });
   } catch (error) {
-    throw new CliError("sync_failed", `Could not fetch the style sitemap: ${error.message}`, {
+    const verb = error instanceof ExtractionError ? "parse" : "fetch";
+    throw new CliError("sync_failed", `Could not ${verb} the ${adapter.indexLabel}: ${error.message}`, {
       exitCode: 1,
       hint: "The existing local catalog was left unchanged. Check your network connection and retry.",
     });
   }
 
-  let discovered;
-  try {
-    discovered = parseStyleSitemap(await sitemapResponse.text());
-  } catch (error) {
-    throw new CliError("sync_failed", `Could not parse the style sitemap: ${error.message}`, {
-      exitCode: 1,
-      hint: "The existing local catalog was left unchanged.",
-    });
-  }
-
   const targets = limit ? discovered.slice(0, limit) : discovered;
-  const robots = await loadRobots(fetchImpl, options);
+  const robots = await loadRobots(fetchImpl, options, adapter.robotsUrl);
 
+  const effectiveRateLimitMs = rateLimitMs ?? adapter.rateLimitMs ?? 0;
+  const wait = sleepImpl ?? sleep;
   const counts = { fetched: 0, skipped: 0, failed: 0 };
   const failures = [];
   let processed = 0;
   const fetchedAtIso = () => now().toISOString();
 
   onProgress(
-    `refero-styles: ${targets.length} of ${discovered.length} styles to process (${concurrency} workers)`,
+    `${source}: ${targets.length} of ${discovered.length} ${adapter.itemNoun} to process (${concurrency} workers)`,
   );
 
   async function processOne(target) {
@@ -215,23 +208,15 @@ export async function syncSource({
     }
 
     try {
-      const response = await fetchWithRetry(target.url, {
-        fetchImpl,
-        timeoutMs,
-        retries: 2,
-        baseDelayMs: retryBaseDelayMs,
-        maxDelayMs: retryMaxDelayMs,
-        sleepImpl,
-      });
-      const html = await response.text();
+      if (effectiveRateLimitMs > 0) await wait(effectiveRateLimitMs);
       const fetchedAt = fetchedAtIso();
-      const { record, markdown } = extractStylePage(html, {
-        id: target.id,
-        pageUrl: target.url,
-        lastmod: target.lastmod,
+      const { record, markdown } = await adapter.extract(target, {
+        fetchImpl,
+        requestOptions,
         fetchedAt,
       });
-      record.shortId = compactId(record.id).slice(0, 8);
+      record.id = target.id;
+      record.shortId = computeShortIds([record.id]).get(String(record.id).toLowerCase());
 
       if (markdown !== null && markdown !== undefined) {
         await writeMarkdown(home, source, target.id, markdown);
@@ -240,7 +225,7 @@ export async function syncSource({
       }
       await writeRecord(home, source, record);
 
-      manifest.styles[target.id] = { lastmod: target.lastmod, fetchedAt };
+      manifest.styles[target.id] = { lastmod: target.lastmod ?? null, fetchedAt };
       counts.fetched += 1;
     } catch (error) {
       counts.failed += 1;
@@ -250,7 +235,7 @@ export async function syncSource({
         code: error instanceof ExtractionError ? "extraction_failed" : "fetch_failed",
         message: error?.message ?? String(error),
       });
-      onProgress(`refero-styles: failed ${target.id}: ${error?.message ?? String(error)}`);
+      onProgress(`${source}: failed ${target.id}: ${error?.message ?? String(error)}`);
     }
   }
 
@@ -265,7 +250,7 @@ export async function syncSource({
       processed += 1;
       if (processed % 50 === 0 || processed === targets.length) {
         onProgress(
-          `refero-styles: ${processed}/${targets.length} processed (fetched ${counts.fetched}, skipped ${counts.skipped}, failed ${counts.failed})`,
+          `${source}: ${processed}/${targets.length} processed (fetched ${counts.fetched}, skipped ${counts.skipped}, failed ${counts.failed})`,
         );
       }
     }
@@ -284,7 +269,7 @@ export async function syncSource({
   const nextManifest = {
     schemaVersion: SCHEMA_VERSION,
     source,
-    sourceUrl: SITEMAP_URL,
+    sourceUrl: adapter.sourceUrl,
     syncedAt,
     discovered: discovered.length,
     counts: {
@@ -312,4 +297,21 @@ export async function syncSource({
     syncedAt,
     failures,
   };
+}
+
+export async function syncSources({ home, source = null, onProgress = () => {}, ...options } = {}) {
+  if (source) return syncSource({ home, source, onProgress, ...options });
+  const reports = [];
+  for (const info of SOURCES) {
+    try {
+      reports.push(await syncSource({ home, source: info.id, onProgress, ...options }));
+    } catch (error) {
+      if (!(error instanceof CliError) || error.code === "usage_error") throw error;
+      reports.push({
+        source: info.id,
+        error: { code: error.code, message: error.message, ...(error.hint ? { hint: error.hint } : {}) },
+      });
+    }
+  }
+  return { sources: reports };
 }

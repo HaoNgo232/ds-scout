@@ -36,7 +36,7 @@ function addField(fields, weight, text) {
 function fieldsFor(data) {
   const fields = [];
   const overview = data.overview ?? {};
-  const keywords = data.keywords ?? data.source?.keywords ?? [];
+  const keywords = data.keywords ?? data.source?.keywords ?? data.tags ?? [];
   addField(fields, 12, data.name);
   addField(fields, 5, data.website);
   addField(fields, 4, overview.theme);
@@ -90,6 +90,17 @@ function fieldsFor(data) {
     addField(fields, 1, similar.why);
   }
   if (data.typeScaleMeta?.name) addField(fields, 1, data.typeScaleMeta.name);
+  const template = data.template ?? {};
+  addField(fields, 4, template.kind);
+  addField(fields, 5, template.category);
+  addField(fields, 4, template.subject);
+  addField(fields, 3, (Array.isArray(template.tags) ? template.tags : []).join(" "));
+  const analysis = data.analysis ?? {};
+  for (const section of Array.isArray(analysis.sections) ? analysis.sections : []) {
+    addField(fields, 2, section.heading);
+    addField(fields, 2, section.body);
+  }
+  addField(fields, 1.5, analysis.captureNote);
   return fields;
 }
 
@@ -170,6 +181,8 @@ function resultFor(entry) {
   return {
     id: entry.shortId,
     name: entry.name,
+    source: entry.source ?? null,
+    type: entry.type ?? "style",
     website: entry.website,
     theme: overview.theme,
     industry: overview.industry,

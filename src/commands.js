@@ -13,7 +13,7 @@ import {
   resolveHome,
   SCHEMA_VERSION,
 } from "./store.js";
-import { DEFAULT_SOURCE, SOURCES } from "./sources.js";
+import { SOURCES, getSourceInfo } from "./sources.js";
 import { resolveStyle } from "./resolve.js";
 import { mediaResponse, downloadMedia } from "./media.js";
 import { atomicWrite, uniqueStrings } from "./util.js";
@@ -34,6 +34,8 @@ export const SECTION_FIELDS = {
   imagery: ["imagery"],
   similar: ["similar"],
   media: ["media"],
+  template: ["template"],
+  analysis: ["analysis"],
   source: ["source"],
 };
 export const SECTION_NAMES = Object.keys(SECTION_FIELDS);
@@ -56,6 +58,8 @@ const RECORD_FIELD_ORDER = [
   "imagery",
   "similar",
   "media",
+  "template",
+  "analysis",
   "source",
 ];
 
@@ -88,7 +92,8 @@ export function parseSections(input) {
   return selected;
 }
 
-async function loadRecordOrThrow(home, source, style) {
+async function loadRecordOrThrow(home, style) {
+  const source = style.source;
   const record = await readRecord(home, source, style.id);
   if (!record) {
     throw new CliError("record_missing", `Record for style ${style.id} is missing from local storage.`, {
@@ -96,24 +101,38 @@ async function loadRecordOrThrow(home, source, style) {
       hint: "Run `ds-scout sync` to rebuild the catalog.",
     });
   }
-  if (!record.shortId) record.shortId = style.shortId ?? style.id.replace(/-/g, "").slice(0, 8);
+  if (!record.shortId) record.shortId = style.shortId ?? record.id;
+  if (!record.type) record.type = getSourceInfo(source)?.kind ?? "style";
   return record;
 }
 
-export async function searchCommand(
-  { home = resolveHome(), source = DEFAULT_SOURCE, ...options } = {},
-) {
-  const catalog = await readCatalog(home, source);
-  const entries = catalog?.entries ?? [];
+async function loadEntries(home, source = null) {
+  const infos = source && source !== "*" ? [getSourceInfo(source)].filter(Boolean) : SOURCES;
+  const entries = [];
+  for (const info of infos) {
+    const catalog = await readCatalog(home, info.id);
+    for (const entry of catalog?.entries ?? []) {
+      entries.push({
+        ...entry,
+        source: entry.source ?? info.id,
+        type: entry.type ?? info.kind ?? "style",
+      });
+    }
+  }
+  return entries;
+}
+
+export async function searchCommand({ home = resolveHome(), source = null, ...options } = {}) {
+  const entries = await loadEntries(home, source);
   return searchCatalog(entries, options);
 }
 
 export async function showCommand(
   idInput,
-  { home = resolveHome(), source = DEFAULT_SOURCE, sections = null } = {},
+  { home = resolveHome(), sections = null } = {},
 ) {
-  const style = await resolveStyle(home, source, idInput);
-  const record = await loadRecordOrThrow(home, source, style);
+  const style = await resolveStyle(home, null, idInput);
+  const record = await loadRecordOrThrow(home, style);
   if (!sections) return record;
 
   const selectedFields = new Set();
@@ -125,6 +144,7 @@ export async function showCommand(
     shortId: record.shortId,
     name: record.name,
     website: record.website,
+    type: record.type,
   };
   for (const field of RECORD_FIELD_ORDER) {
     if (selectedFields.has(field) && record[field] !== undefined) {
@@ -143,6 +163,8 @@ function compareRow(record) {
     shortId: record.shortId,
     name: record.name,
     website: record.website,
+    source: record.source?.catalog ?? null,
+    type: record.type ?? "style",
     overview: {
       theme: record.overview?.theme ?? null,
       industry: record.overview?.industry ?? "",
@@ -169,10 +191,7 @@ function compareRow(record) {
   return row;
 }
 
-export async function compareCommand(
-  idInputs,
-  { home = resolveHome(), source = DEFAULT_SOURCE } = {},
-) {
+export async function compareCommand(idInputs, { home = resolveHome() } = {}) {
   if (!Array.isArray(idInputs) || idInputs.length < 2 || idInputs.length > 4) {
     const count = Array.isArray(idInputs) ? idInputs.length : 0;
     throw new CliError("usage_error", `compare requires 2 to 4 style IDs (got ${count}).`, {
@@ -182,8 +201,8 @@ export async function compareCommand(
   }
   const styles = [];
   for (const idInput of idInputs) {
-    const style = await resolveStyle(home, source, idInput);
-    const record = await loadRecordOrThrow(home, source, style);
+    const style = await resolveStyle(home, null, idInput);
+    const record = await loadRecordOrThrow(home, style);
     styles.push(compareRow(record));
   }
   return { count: styles.length, styles };
@@ -211,15 +230,15 @@ function countLines(markdown) {
 
 export async function loadDesignMarkdown(
   idInput,
-  { home = resolveHome(), source = DEFAULT_SOURCE } = {},
+  { home = resolveHome() } = {},
 ) {
-  const style = await resolveStyle(home, source, idInput);
-  const record = await loadRecordOrThrow(home, source, style);
-  const markdown = await readMarkdown(home, source, record.id);
+  const style = await resolveStyle(home, null, idInput);
+  const record = await loadRecordOrThrow(home, style);
+  const markdown = await readMarkdown(home, style.source, record.id);
   if (markdown === null) {
     throw new CliError("no_design_md", `No DESIGN.md is stored for ${record.shortId} (${record.name}).`, {
       exitCode: 1,
-      hint: "The source page had no markdown at sync time. Run `ds-scout sync --refresh` and try again.",
+      hint: "The source page had no markdown at sync time, or the source keeps it behind a paywall. See `ds-scout show <id>` for available data; run `ds-scout sync --refresh` and try again.",
     });
   }
   return { record, markdown };
@@ -228,9 +247,9 @@ export async function loadDesignMarkdown(
 export async function exportDesignMarkdown(
   idInput,
   outPath,
-  { home = resolveHome(), source = DEFAULT_SOURCE } = {},
+  { home = resolveHome() } = {},
 ) {
-  const { record, markdown } = await loadDesignMarkdown(idInput, { home, source });
+  const { record, markdown } = await loadDesignMarkdown(idInput, { home });
   if (typeof outPath !== "string" || !outPath.trim()) {
     throw new CliError("usage_error", "--out requires a file path.", { exitCode: 2 });
   }
@@ -249,10 +268,10 @@ export async function exportDesignMarkdown(
 
 export async function mediaCommand(
   idInput,
-  { home = resolveHome(), source = DEFAULT_SOURCE, download = null } = {},
+  { home = resolveHome(), download = null } = {},
 ) {
-  const style = await resolveStyle(home, source, idInput);
-  const record = await loadRecordOrThrow(home, source, style);
+  const style = await resolveStyle(home, null, idInput);
+  const record = await loadRecordOrThrow(home, style);
   if (!download) return mediaResponse(record);
   return downloadMedia(record, resolvePathNative(download));
 }

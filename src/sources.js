@@ -7,8 +7,13 @@ export const SOURCES = [
   {
     id: SOURCE_ID,
     name: "Refero Styles",
+    kind: "style",
     sourceUrl: SITEMAP_URL,
   },
 ];
 
 export const DEFAULT_SOURCE = SOURCE_ID;
+
+export function getSourceInfo(id) {
+  return SOURCES.find((source) => source.id === id) ?? null;
+}

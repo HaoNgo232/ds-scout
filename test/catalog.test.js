@@ -161,7 +161,7 @@ test("resolveStyle rejects short, unknown, ambiguous, and invalid URLs", async (
   await expectError("ffffffff", "style_not_found", 1, /No style matches/);
   await expectError("abcd", "ambiguous_id", 1, /matches 2 styles/);
   await expectError("abcd1234", "ambiguous_id", 1, /matches 2 styles/);
-  await expectError("https://example.com/style/5fd3b3b4", "invalid_id", 2, /Not a Refero style URL/);
+  await expectError("https://example.com/style/5fd3b3b4", "invalid_id", 2, /Not a supported source URL/);
   await expectError("https://styles.refero.design/style/", "invalid_id", 2);
   await expectError("https://styles.refero.design/collections/x", "invalid_id", 2);
   await expectError("ftp://styles.refero.design/style/5fd3b3b4", "invalid_id", 2);
