@@ -24,6 +24,14 @@ test("parseTsr reads the router payload without executing page scripts", () => {
   });
 });
 
+test("parseTsr handles JS void 0 serialized for undefined fields", () => {
+  const html = `<script>($_TSR.router=($R=>$R[0]={matches:[{i:"x",l:$R[1]={a:void 0,b:[void 0,1]}}]})($R["tsr"]));</script>`;
+  const payload = parseTsr(html);
+  assert.equal(payload.matches[0].l.a, undefined);
+  assert.equal(payload.matches[0].l.b[0], undefined);
+  assert.equal(payload.matches[0].l.b[1], 1);
+});
+
 test("parseTsr rejects HTML without a TSR payload", () => {
   assert.throws(() => parseTsr("<html><body>nothing</body></html>"), ExtractionError);
   assert.throws(() => parseTsr(""), ExtractionError);

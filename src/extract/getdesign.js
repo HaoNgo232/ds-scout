@@ -53,7 +53,8 @@ export function parseIndexPage(html, page = 1) {
   const text = String(html ?? "");
   const slugs = [];
   const seen = new Set();
-  const anchorRe = /href="(?:https?:\/\/(?:www\.)?getdesign\.md)?\/design-md\/([a-z0-9][a-z0-9-]*)\/?"/gi;
+  // Live cards carry the list page in the href (/design-md/<slug>?page=2).
+  const anchorRe = /href="(?:https?:\/\/(?:www\.)?getdesign\.md)?\/design-md\/([a-z0-9][a-z0-9-]*)(?:[?#][^"]*)?\/?"/gi;
   for (const match of text.matchAll(anchorRe)) {
     const slug = match[1].toLowerCase();
     if (seen.has(slug)) continue;

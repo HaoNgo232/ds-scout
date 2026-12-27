@@ -61,6 +61,10 @@ class TsrParser {
       if (word === "false") return false;
       if (word === "null") return null;
       if (word === "undefined") return undefined;
+      if (word === "void") {
+        this.parseValue();
+        return undefined;
+      }
       this.error(`unexpected identifier ${word}`);
     }
     this.error(`unexpected character ${JSON.stringify(ch)}`);

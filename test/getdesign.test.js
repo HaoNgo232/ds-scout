@@ -177,6 +177,11 @@ test("parseIndexPage extracts unique slugs and next-page links", async () => {
     slugs: ["x"],
     hasNext: false,
   });
+  // Live paginated cards keep the list page query in the href.
+  assert.deepEqual(
+    parseIndexPage('<a href="/design-md/kindsight?page=2">K</a><a href="/design-md/teamwork?page=2">T</a>', 2),
+    { slugs: ["kindsight", "teamwork"], hasNext: false },
+  );
 });
 
 test("discover paginates until a page has no entries or no next link", async () => {
