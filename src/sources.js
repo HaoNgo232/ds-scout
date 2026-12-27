@@ -13,6 +13,11 @@ export const GETDESIGN_SOURCE_URL = "https://getdesign.md";
 export const GETDESIGN_INDEX_URL = "https://getdesign.md/design-md";
 export const GETDESIGN_STYLE_URL_PREFIX = "https://getdesign.md/design-md/";
 
+export const MOTIONSITES_SOURCE_ID = "motionsites";
+export const MOTIONSITES_SITE_URL = "https://motionsites.ai";
+export const MOTIONSITES_SOURCE_URL = "https://motionsites.ai/sitemap.xml";
+export const MOTIONSITES_STYLE_URL_PREFIX = "https://motionsites.ai/design/";
+
 export const SOURCES = [
   {
     id: SOURCE_ID,
@@ -33,6 +38,13 @@ export const SOURCES = [
     kind: "design-md",
     sourceUrl: GETDESIGN_INDEX_URL,
     siteUrl: GETDESIGN_SOURCE_URL,
+  },
+  {
+    id: MOTIONSITES_SOURCE_ID,
+    name: "motionsites.ai",
+    kind: "motion",
+    sourceUrl: MOTIONSITES_SOURCE_URL,
+    siteUrl: MOTIONSITES_SITE_URL,
   },
 ];
 
